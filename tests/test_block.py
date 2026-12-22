@@ -47,6 +47,7 @@ class TestResetBlock:
 
         check_reset_after_measurement(api_client, blocked_pump, glucose_value, expected_status)
 
+    @allure.title("Сброс блокировки на границе диапазона: {param_id}")
     @pytest.mark.parametrize(
         ("offset", "expected_status"),
         [

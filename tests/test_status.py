@@ -6,7 +6,6 @@ import pytest
 from src.constants import (
     BLOCKED_BASAL_SPEED_PC,
     GLUCOSE_BOUNDARY_STEP,
-    GLUCOSE_UNIT,
     HIGH_CRITICAL_GLUCOSE,
     HIGH_NOTIFICATION_BASAL_SPEED_PC,
     HIGH_NOTIFICATION_GLUCOSE,
@@ -86,6 +85,7 @@ class TestPumpStatus:
         )
         assert state.alerts_count == 0, f"У новой помпы обнаружены тревоги: {state.alerts_count}"
 
+    @allure.title("Состояние помпы на границе диапазона: {param_id}")
     @pytest.mark.parametrize(
         ("threshold", "offset", "expected"),
         [
@@ -102,7 +102,7 @@ class TestPumpStatus:
     ):
         boundary = getattr(pump_settings, threshold)
         value = float(Decimal(str(boundary)) + Decimal(str(offset)))
-        allure.dynamic.title(f"Глюкоза {value} {GLUCOSE_UNIT} при пороге {boundary}")
+        allure.dynamic.title(f"Глюкоза {value} ммоль/л при пороге {boundary}")
 
         send_glucose(pump_id, value)
         state = get_pump_status(api_client, pump_id)

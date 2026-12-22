@@ -1,9 +1,11 @@
 from urllib.parse import quote
 
+import allure
 import requests
 
 from src.config import PUMPS_URL, REQUEST_TIMEOUT_SECONDS
 from src.models import Alert, ApiModel, TelemetryRequest
+from src.reporting import attach_request, attach_response
 
 
 class PumpApiClient:
@@ -20,13 +22,17 @@ class PumpApiClient:
         if isinstance(payload, ApiModel):
             payload = payload.model_dump(mode="json")
 
-        return self._session.request(
-            method,
-            url,
-            json=payload,
-            timeout=REQUEST_TIMEOUT_SECONDS,
-            allow_redirects=False,
-        )
+        with allure.step(f"Отправить {method} /{path}"):
+            attach_request(method, url, payload)
+            response = self._session.request(
+                method,
+                url,
+                json=payload,
+                timeout=REQUEST_TIMEOUT_SECONDS,
+                allow_redirects=False,
+            )
+            attach_response(response)
+            return response
 
     def get_status(self, pump_id: str) -> requests.Response:
         return self._request("GET", pump_id, "status")

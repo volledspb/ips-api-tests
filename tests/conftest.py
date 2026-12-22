@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 from http import HTTPStatus
 from uuid import uuid4
 
+import allure
 import pytest
 
 from src.alert_checks import get_pump_alerts
@@ -14,6 +15,7 @@ from src.status_checks import get_pump_status
 
 
 @pytest.fixture
+@allure.title("Создать API-клиент")
 def api_client() -> Iterator[PumpApiClient]:
     client = PumpApiClient()
     try:
@@ -27,16 +29,19 @@ def _new_pump_id() -> str:
 
 
 @pytest.fixture
+@allure.title("Выделить уникальный идентификатор помпы")
 def pump_id() -> str:
     return _new_pump_id()
 
 
 @pytest.fixture
+@allure.title("Выделить идентификатор второй помпы")
 def second_pump_id() -> str:
     return _new_pump_id()
 
 
 @pytest.fixture
+@allure.title("Получить настройки помпы")
 def pump_settings(api_client: PumpApiClient, pump_id: str) -> SettingsResponse:
     response = api_client.get_settings(pump_id)
     assert response.status_code == HTTPStatus.OK, (
@@ -47,6 +52,7 @@ def pump_settings(api_client: PumpApiClient, pump_id: str) -> SettingsResponse:
 
 
 @pytest.fixture
+@allure.title("Подготовить отправку измерений")
 def send_glucose(api_client: PumpApiClient) -> Callable[[str, float], None]:
     def send(pump_id: str, glucose_value: float) -> None:
         telemetry = TelemetryRequest(
@@ -64,9 +70,11 @@ def send_glucose(api_client: PumpApiClient) -> Callable[[str, float], None]:
 
 
 @pytest.fixture
+@allure.title("Подготовить создание тревог")
 def prepare_alerts(
     api_client: PumpApiClient, send_glucose: Callable[[str, float], None]
 ) -> Callable[[str, list[float]], list[Alert]]:
+    @allure.step("Подготовить тревоги по измерениям {glucose_values}")
     def prepare(pump_id: str, glucose_values: list[float]) -> list[Alert]:
         for value in glucose_values:
             send_glucose(pump_id, value)
@@ -82,6 +90,7 @@ def prepare_alerts(
 
 
 @pytest.fixture
+@allure.title("Заблокировать помпу критически низким измерением")
 def blocked_pump(
     api_client: PumpApiClient, pump_id: str, send_glucose: Callable[[str, float], None]
 ) -> str:
