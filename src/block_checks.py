@@ -55,6 +55,7 @@ def reset_block(
     )
 
 
+@allure.step("Проверить сброс блокировки при глюкозе {glucose_value} ммоль/л")
 def check_reset_after_measurement(
     api_client: PumpApiClient, pump_id: str, glucose_value: float, expected_status: HTTPStatus
 ) -> None:

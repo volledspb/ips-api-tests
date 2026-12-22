@@ -110,9 +110,10 @@ class TestGetAlerts:
             ),
         ],
     )
-    def test_alerts_for_different_orders(self, api_client, pump_id, send_glucose, order, cases):
-        for case in cases:
-            send_glucose(pump_id, case.glucose_value)
+    def test_alerts_for_different_orders(
+        self, api_client, pump_id, send_glucose_values, order, cases
+    ):
+        send_glucose_values(pump_id, [case.glucose_value for case in cases])
 
         alerts = get_pump_alerts(api_client, pump_id)
 
@@ -124,10 +125,9 @@ class TestGetAlerts:
         )
 
     @allure.title("Два одинаковых измерения создают две отдельные записи о тревоге")
-    def test_repeated_alerts(self, api_client, pump_id, send_glucose):
+    def test_repeated_alerts(self, api_client, pump_id, send_glucose_values):
         values = [HIGH_CRITICAL_GLUCOSE, HIGH_CRITICAL_GLUCOSE]
-        for value in values:
-            send_glucose(pump_id, value)
+        send_glucose_values(pump_id, values)
 
         alerts = get_pump_alerts(api_client, pump_id)
 
@@ -144,10 +144,9 @@ class TestGetAlerts:
         )
 
     @allure.title("Количество полученных тревог совпадает со счётчиком в статусе помпы")
-    def test_alerts_count_matches_status(self, api_client, pump_id, send_glucose):
+    def test_alerts_count_matches_status(self, api_client, pump_id, send_glucose_values):
         values = [HIGH_NOTIFICATION_GLUCOSE, LOW_WARNING_GLUCOSE, HIGH_CRITICAL_GLUCOSE]
-        for value in values:
-            send_glucose(pump_id, value)
+        send_glucose_values(pump_id, values)
 
         alerts = get_pump_alerts(api_client, pump_id)
         state = get_pump_status(api_client, pump_id)

@@ -15,6 +15,7 @@ from src.constants import (
     HIGH_WARNING_GLUCOSE,
     LOW_WARNING_GLUCOSE,
 )
+from src.models import Alert
 from src.status_checks import get_pump_status
 
 
@@ -104,18 +105,18 @@ class TestDeleteAlert:
 
     @allure.title("Удаление тревоги: {scenario}")
     @pytest.mark.parametrize(
-        ("scenario", "missing_field"),
+        ("scenario", "excluded_fields"),
         [
-            pytest.param("пустой объект", None, id="empty-object"),
-            pytest.param("отсутствует уровень тревоги", "level", id="missing-level"),
-            pytest.param("отсутствует время тревоги", "timestamp", id="missing-timestamp"),
+            pytest.param("пустой объект", set(Alert.model_fields), id="empty-object"),
+            pytest.param("отсутствует уровень тревоги", {"level"}, id="missing-level"),
+            pytest.param("отсутствует время тревоги", {"timestamp"}, id="missing-timestamp"),
         ],
     )
-    def test_incomplete_alert(self, api_client, pump_id, prepare_alerts, scenario, missing_field):
+    def test_incomplete_alert(
+        self, api_client, pump_id, prepare_alerts, scenario, excluded_fields
+    ):
         alerts = prepare_alerts(pump_id, [HIGH_WARNING_GLUCOSE])
-        payload = {}
-        if missing_field is not None:
-            payload = alerts[0].model_dump(mode="json", exclude={missing_field})
+        payload = alerts[0].model_dump(mode="json", exclude=excluded_fields)
 
         response = api_client.delete_alert(pump_id, payload)
 

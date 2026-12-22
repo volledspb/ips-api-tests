@@ -18,7 +18,7 @@ from src.constants import (
     NORMAL_BASAL_SPEED_PC,
     NORMAL_GLUCOSE,
 )
-from src.models import AlertLevel, BolusStatus, GlucoseLevel
+from src.models import AlertLevel, BolusStatus, GlucoseLevel, PumpStateResponse
 from src.status_checks import ExpectedState, check_measurement, get_pump_status
 
 
@@ -61,29 +61,24 @@ def boundary_cases(threshold, below, at, above):
 class TestPumpStatus:
     @allure.title("Начальное состояние помпы без измерений")
     def test_initial_status(self, api_client, pump_id):
+        expected = PumpStateResponse(
+            is_on=True,
+            current_glucose_value=None,
+            glucose_level=GlucoseLevel.NORMAL,
+            alert_level=AlertLevel.OFF,
+            bolus_status=BolusStatus.ALLOWED,
+            basal_speed_pc=NORMAL_BASAL_SPEED_PC,
+            manual_action_required=False,
+            message="",
+            action_message="",
+            alerts_count=0,
+        )
+
         state = get_pump_status(api_client, pump_id)
 
-        assert state.is_on is True, "Новая помпа должна быть включена"
-        assert state.current_glucose_value is None, "До первого измерения ожидался null"
-        assert state.glucose_level == GlucoseLevel.NORMAL, (
-            f"Начальная категория глюкозы должна быть normal, получена {state.glucose_level}"
+        assert state.model_dump(mode="json") == expected.model_dump(mode="json"), (
+            "Начальное состояние помпы не соответствует ожидаемому"
         )
-        assert state.alert_level == AlertLevel.OFF, (
-            f"У новой помпы не должно быть активной тревоги, получено {state.alert_level}"
-        )
-        assert state.bolus_status == BolusStatus.ALLOWED, (
-            f"Начальный статус болюса должен быть allowed, получен {state.bolus_status}"
-        )
-        assert state.basal_speed_pc == NORMAL_BASAL_SPEED_PC, (
-            f"Начальная скорость должна быть {NORMAL_BASAL_SPEED_PC}%, "
-            f"получено {state.basal_speed_pc}%"
-        )
-        assert state.manual_action_required is False, "Новая помпа требует вмешательства"
-        assert state.message == "", f"Ожидалось пустое сообщение, получено {state.message!r}"
-        assert state.action_message == "", (
-            f"Ожидалось пустое описание действия, получено {state.action_message!r}"
-        )
-        assert state.alerts_count == 0, f"У новой помпы обнаружены тревоги: {state.alerts_count}"
 
     @allure.title("Состояние помпы на границе диапазона: {param_id}")
     @pytest.mark.parametrize(
@@ -167,10 +162,9 @@ class TestPumpStatus:
         )
 
     @allure.title("Счётчик учитывает все тревоги, включая повторные")
-    def test_alerts_count(self, api_client, pump_id, send_glucose):
+    def test_alerts_count(self, api_client, pump_id, send_glucose_values):
         values = [HIGH_NOTIFICATION_GLUCOSE, HIGH_WARNING_GLUCOSE, HIGH_WARNING_GLUCOSE]
-        for value in values:
-            send_glucose(pump_id, value)
+        send_glucose_values(pump_id, values)
 
         state = get_pump_status(api_client, pump_id)
 

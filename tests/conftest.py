@@ -70,14 +70,26 @@ def send_glucose(api_client: PumpApiClient) -> Callable[[str, float], None]:
 
 
 @pytest.fixture
+@allure.title("Подготовить отправку последовательности измерений")
+def send_glucose_values(
+    send_glucose: Callable[[str, float], None]
+) -> Callable[[str, list[float]], None]:
+    @allure.step("Отправить измерения {glucose_values}")
+    def send(pump_id: str, glucose_values: list[float]) -> None:
+        for value in glucose_values:
+            send_glucose(pump_id, value)
+
+    return send
+
+
+@pytest.fixture
 @allure.title("Подготовить создание тревог")
 def prepare_alerts(
-    api_client: PumpApiClient, send_glucose: Callable[[str, float], None]
+    api_client: PumpApiClient, send_glucose_values: Callable[[str, list[float]], None]
 ) -> Callable[[str, list[float]], list[Alert]]:
     @allure.step("Подготовить тревоги по измерениям {glucose_values}")
     def prepare(pump_id: str, glucose_values: list[float]) -> list[Alert]:
-        for value in glucose_values:
-            send_glucose(pump_id, value)
+        send_glucose_values(pump_id, glucose_values)
 
         alerts = get_pump_alerts(api_client, pump_id)
         assert len(alerts) == len(glucose_values), (
