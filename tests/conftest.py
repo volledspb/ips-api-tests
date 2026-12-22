@@ -26,9 +26,18 @@ def api_client() -> Iterator[PumpApiClient]:
         client.close()
 
 
+def _new_pump_id() -> str:
+    return f"test-{uuid4().hex}"
+
+
 @pytest.fixture
 def pump_id() -> str:
-    return f"test-{uuid4().hex}"
+    return _new_pump_id()
+
+
+@pytest.fixture
+def second_pump_id() -> str:
+    return _new_pump_id()
 
 
 @pytest.fixture
