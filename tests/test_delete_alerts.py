@@ -160,3 +160,69 @@ class TestDeleteAlert:
 
         check_validation_error(response, ["body", field], error_type)
         check_alerts(get_pump_alerts(api_client, pump_id), alerts, scenario)
+
+
+@allure.feature("API помпы")
+@allure.story("Удаление всех тревог")
+class TestDeleteAllAlerts:
+    @allure.title("Очистка списка тревог: {scenario}")
+    @pytest.mark.parametrize(
+        ("scenario", "values"),
+        [
+            pytest.param("пустой список", [], id="empty"),
+            pytest.param("одна тревога", [LOW_WARNING_GLUCOSE], id="single"),
+            pytest.param(
+                "тревоги разных уровней",
+                [HIGH_NOTIFICATION_GLUCOSE, LOW_WARNING_GLUCOSE, HIGH_CRITICAL_GLUCOSE],
+                id="different-levels",
+            ),
+            pytest.param(
+                "повторяющиеся тревоги",
+                [HIGH_CRITICAL_GLUCOSE, HIGH_WARNING_GLUCOSE, HIGH_WARNING_GLUCOSE],
+                id="duplicates",
+            ),
+        ],
+    )
+    def test_clear_alerts(self, api_client, pump_id, prepare_alerts, scenario, values):
+        prepare_alerts(pump_id, values)
+
+        response = api_client.delete_all_alerts(pump_id)
+
+        check_deleted_alerts(api_client, pump_id, response, [])
+
+    @allure.title("Повторная очистка проходит успешно и оставляет список пустым")
+    def test_clear_alerts_twice(self, api_client, pump_id, prepare_alerts):
+        prepare_alerts(pump_id, [HIGH_NOTIFICATION_GLUCOSE, HIGH_WARNING_GLUCOSE])
+        first = api_client.delete_all_alerts(pump_id)
+        check_deleted_alerts(api_client, pump_id, first, [])
+
+        repeated = api_client.delete_all_alerts(pump_id)
+
+        check_deleted_alerts(api_client, pump_id, repeated, [])
+
+    @allure.title("После удаления всех тревог счётчик в статусе помпы равен нулю")
+    def test_clear_alerts_resets_count(self, api_client, pump_id, prepare_alerts):
+        values = [HIGH_NOTIFICATION_GLUCOSE, HIGH_WARNING_GLUCOSE, HIGH_CRITICAL_GLUCOSE]
+        alerts = prepare_alerts(pump_id, values)
+        before = get_pump_status(api_client, pump_id)
+        assert before.alerts_count == len(alerts), (
+            f"До очистки ожидалось {len(alerts)} тревог, получено {before.alerts_count}"
+        )
+
+        response = api_client.delete_all_alerts(pump_id)
+
+        check_deleted_alerts(api_client, pump_id, response, [])
+        after = get_pump_status(api_client, pump_id)
+        assert after.alerts_count == 0, (
+            f"После очистки ожидался нулевой счётчик тревог, получено {after.alerts_count}"
+        )
+
+    @allure.title("Очистка тревог первой помпы сохраняет все записи второй")
+    def test_clear_alerts_isolated(self, api_client, pump_id, second_pump_id, prepare_alerts):
+        prepare_alerts(pump_id, [HIGH_WARNING_GLUCOSE, HIGH_NOTIFICATION_GLUCOSE])
+        second = prepare_alerts(second_pump_id, [HIGH_WARNING_GLUCOSE, LOW_WARNING_GLUCOSE])
+
+        response = api_client.delete_all_alerts(pump_id)
+
+        check_deleted_alerts(api_client, pump_id, response, [])
+        check_alerts(get_pump_alerts(api_client, second_pump_id), second, "Вторая помпа")
