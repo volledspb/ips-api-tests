@@ -4,6 +4,7 @@ import pytest
 from src.alert_checks import (
     check_alerts,
     check_deleted_alerts,
+    check_post_alerts_not_allowed,
     check_unmatched_alert,
     check_validation_error,
     get_pump_alerts,
@@ -226,3 +227,35 @@ class TestDeleteAllAlerts:
 
         check_deleted_alerts(api_client, pump_id, response, [])
         check_alerts(get_pump_alerts(api_client, second_pump_id), second, "Вторая помпа")
+
+
+@allure.feature("API помпы")
+@allure.story("Метод POST /alerts/all")
+@allure.title("POST /alerts/all возвращает 405 и сохраняет список: {scenario}")
+@pytest.mark.parametrize(
+    ("scenario", "values"),
+    [
+        pytest.param("нет тревог", [], id="empty"),
+        pytest.param(
+            "есть тревоги разных уровней",
+            [HIGH_NOTIFICATION_GLUCOSE, LOW_WARNING_GLUCOSE, HIGH_CRITICAL_GLUCOSE],
+            id="with-alerts",
+        ),
+    ],
+)
+def test_post_alerts_all_not_allowed(api_client, pump_id, prepare_alerts, scenario, values):
+    alerts = prepare_alerts(pump_id, values)
+    before = get_pump_status(api_client, pump_id)
+    assert before.alerts_count == len(alerts), (
+        f"До POST /alerts/all ожидалось {len(alerts)} тревог, получено {before.alerts_count}"
+    )
+
+    response = api_client.post_alerts_all(pump_id)
+
+    check_post_alerts_not_allowed(response)
+    check_alerts(get_pump_alerts(api_client, pump_id), alerts, "После POST /alerts/all")
+    after = get_pump_status(api_client, pump_id)
+    assert after.alerts_count == before.alerts_count, (
+        f"POST /alerts/all изменил счётчик тревог: "
+        f"до запроса {before.alerts_count}, после {after.alerts_count}"
+    )

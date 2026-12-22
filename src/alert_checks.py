@@ -6,7 +6,7 @@ from pydantic import ValidationError
 from requests import Response
 
 from src.api_client import PumpApiClient
-from src.models import Alert, HTTPValidationError, alerts_adapter
+from src.models import Alert, HTTPValidationError, MethodNotAllowedResponse, alerts_adapter
 
 
 def read_alerts(response: Response) -> list[Alert]:
@@ -72,3 +72,22 @@ def check_validation_error(response: Response, location: list[str], error_type: 
         item.loc == location and item.type == error_type and item.msg.strip()
         for item in error.detail
     ), f"Ожидалась ошибка {error_type} в {location}, получено: {error.detail}"
+
+
+@allure.step("Проверить HTTP 405, заголовок Allow и сообщение об ошибке")
+def check_post_alerts_not_allowed(response: Response) -> None:
+    assert response.status_code == HTTPStatus.METHOD_NOT_ALLOWED, (
+        f"POST /alerts/all: ожидался HTTP 405, получен {response.status_code}. "
+        f"Ответ: {response.text}"
+    )
+    allowed = response.headers.get("Allow")
+    assert allowed == "DELETE", f"Ожидался заголовок Allow: DELETE, получено: {allowed!r}"
+
+    try:
+        error = MethodNotAllowedResponse.model_validate_json(response.content)
+    except ValidationError as exc:
+        raise AssertionError(f"Ответ HTTP 405 не соответствует схеме: {exc}") from exc
+
+    assert error.detail == HTTPStatus.METHOD_NOT_ALLOWED.phrase, (
+        f"Ожидалось сообщение 'Method Not Allowed', получено: {error.detail!r}"
+    )
