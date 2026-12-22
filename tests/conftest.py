@@ -5,6 +5,7 @@ from uuid import uuid4
 
 import pytest
 
+from src.alert_checks import get_pump_alerts
 from src.api_client import PumpApiClient
 from src.constants import GLUCOSE_UNIT, LOW_CRITICAL_GLUCOSE
 from src.models import (
@@ -13,7 +14,6 @@ from src.models import (
     PumpStateResponse,
     SettingsResponse,
     TelemetryRequest,
-    alerts_adapter,
 )
 
 
@@ -75,12 +75,7 @@ def prepare_alerts(
         for value in glucose_values:
             send_glucose(pump_id, value)
 
-        response = api_client.get_alerts(pump_id)
-        assert response.status_code == HTTPStatus.OK, (
-            f"Не удалось получить подготовленные тревоги помпы {pump_id}: "
-            f"HTTP {response.status_code}, ответ: {response.text}"
-        )
-        alerts = alerts_adapter.validate_json(response.content)
+        alerts = get_pump_alerts(api_client, pump_id)
         assert len(alerts) == len(glucose_values), (
             f"Для помпы {pump_id} ожидалось {len(glucose_values)} тревог "
             f"после измерений {glucose_values}, получено: {len(alerts)}"
