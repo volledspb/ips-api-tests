@@ -7,14 +7,10 @@ import pytest
 
 from src.alert_checks import get_pump_alerts
 from src.api_client import PumpApiClient
+from src.block_checks import check_active_block
 from src.constants import GLUCOSE_UNIT, LOW_CRITICAL_GLUCOSE
-from src.models import (
-    Alert,
-    BolusStatus,
-    PumpStateResponse,
-    SettingsResponse,
-    TelemetryRequest,
-)
+from src.models import Alert, SettingsResponse, TelemetryRequest
+from src.status_checks import get_pump_status
 
 
 @pytest.fixture
@@ -90,17 +86,5 @@ def blocked_pump(
     api_client: PumpApiClient, pump_id: str, send_glucose: Callable[[str, float], None]
 ) -> str:
     send_glucose(pump_id, LOW_CRITICAL_GLUCOSE)
-    response = api_client.get_status(pump_id)
-    assert response.status_code == HTTPStatus.OK, (
-        f"Не удалось проверить блокировку помпы {pump_id}: "
-        f"HTTP {response.status_code}, ответ: {response.text}"
-    )
-    state = PumpStateResponse.model_validate_json(response.content)
-    assert state.bolus_status == BolusStatus.BLOCKED, (
-        f"Ожидалась блокировка помпы {pump_id}, получен статус: {state.bolus_status}"
-    )
-    assert state.manual_action_required is True, (
-        f"Для заблокированной помпы {pump_id} ожидалось manual_action_required=True, "
-        f"получено: {state.manual_action_required}"
-    )
+    check_active_block(get_pump_status(api_client, pump_id))
     return pump_id
